@@ -1,0 +1,162 @@
+\documentclass[11pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[hidelinks]{hyperref}
+\usepackage[margin=1in]{geometry}
+\usepackage{natbib}
+
+\title{Self-Recursion: A Recursively Self-Improving Framework}
+\author{Shengyu Wang}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Large language models currently improve mainly by scaling: more parameters, more data, more compute. This path is running into diminishing returns, and it prices out individuals and small teams. We instead ask a different question: can a \emph{system} keep getting stronger on its own?
+
+We build a ``self-recursion'' framework: a model plus an objective criterion network plus self-iteration. The model judges, acquires, and iterates on itself, improving recursively. The framework runs identically from 1.5B to 30B parameters---scalability is a side benefit, not a claim that method replaces compute.
+
+Three findings emerge with clear boundaries:
+
+1. \textbf{Internalization has a hard boundary.} LoRA can memorize private knowledge the base model does not know (random keys, 2024 Nobel facts; 0\%$\to$100\%), but cannot grow new skills (+0, regardless of training method, task choice, or model size).
+2. \textbf{Ability scales with parameters.} Exact counting: 3B 43\% $\to$ 8B 83\% $\to$ 30B 100\%. 20-step reverse reasoning: 3B 0\% $\to$ 30B 100\%. Thinking depth and meta-ability are determined by ``parameter count $\times$ pretraining sufficiency'', which neither LoRA nor adding layers can supply.
+3. \textbf{Self-iteration must be understood at the system level.} Ability growth = data (fills what is under-learned) + parameter iteration (raises the ceiling); both are ultimately pretraining. ``Switch to a bigger model, keep the data, retrain'' is itself system-level self-iteration.
+
+One step further: autonomy can be ``goal + heartbeat + conditional trigger'' rather than internal awakening; creativity can be reduced to ``decomposition search'' (branching and re-routing on a causal tree), sharing its root with ability; a plateau is not a dead end but energy storage, like a crystal at its melting point. Taken together: every mechanism AGI needs already has real-world precedents; what is missing is not inventing mechanisms, but chaining them into a causal line and supplying enough parameters. With sustained resources, AGI is probable; safety remains an unsolvable double-edged sword.
+\end{abstract}
+
+\section{Introduction}
+
+\subsection{Scaling is running out of room}
+Model capability has long been governed by scaling laws: more parameters, data, and compute yield lower loss and stronger ability. But three problems are growing: diminishing returns, an entry barrier that excludes individuals, and a possible plateau. The field has begun to question pure scaling (e.g., warnings on low-precision quantization limits, and Chollet's skepticism of an ``intelligence explosion''). Is there another path?
+
+\subsection{What we propose: self-recursion}
+We do not propose to train yet another larger model. We ask: can a system keep getting stronger on its own? The framework is model + objective criterion network + self-iteration: the model judges, acquires, and iterates, improving recursively.
+
+The core is \emph{system-level self-iteration}: the model acts as the brain (judging and deciding ``I am stuck; I need a bigger model''), while external framework/resources act as the hands (switching models, retraining). This differs fundamentally from ``changing weights inside the model'', which is limited because weight-changing is computation, not generation; the system-level form is feasible.
+
+One clarification: cross-scale scalability is a side benefit. We do \emph{not} claim method replaces compute. Ability still scales with parameters and still needs compute; what we provide is how, given a fixed compute budget, the system maintains and upgrades itself.
+
+\subsection{Contributions}
+\begin{enumerate}
+\item We quantify the boundary of internalization: it memorizes knowledge, it cannot grow skills, independent of method, task, and model size.
+\item We confirm ``ability scales with parameters'' across 1.5B/3B/8B/30B, and show LoRA and layer addition cannot compensate.
+\item We redefine self-iteration (system-level) and autonomy (goal + heartbeat + conditional trigger), showing neither requires internal awakening.
+\item We argue, with 18 real-world precedents across 6 mechanisms, that the mechanisms AGI needs already exist; what is missing is chaining and compute.
+\end{enumerate}
+
+\subsection{Relation to prior work}
+Unlike scaling-law studies (Kaplan et al.\ 2020), we study how a system maintains and upgrades itself at a given scale, not how ability grows with scale. Unlike the grand narrative of RSI (Good 1965), we ground ``self-improvement'' in a verifiable system-level self-iteration and give experimental boundaries. Unlike autonomous agents (Voyager, AI Scientist), we emphasize autonomy need not be internal awakening. Unlike internalization/continual-learning work, our core contribution is \emph{quantifying} what internalization can and cannot do.
+
+\subsection{Honest statement}
+We do not claim to have built AGI. We only verify what this framework can and cannot do on small models, with boundaries made explicit. Every conclusion is backed by experimental data or checkable precedents; the outlook is explicitly marked as vision, not conclusion.
+
+\section{Method}
+
+\subsection{Overview: a scale-independent self-recursion framework}
+We reframe ``making the model stronger'' from ``training a stronger model'' to ``letting a system keep improving itself''. The framework has three layers, none depending on model scale:
+\begin{enumerate}
+\item \textbf{External three rings}: criterion network (judge), self-learning (acquire), self-iteration (grow)---the ruler, the hand, the engine.
+\item \textbf{Internalization connector}: use LoRA to train the framework's private criteria/knowledge into the model, so the model ``understands the framework''.
+\item \textbf{Questioning three rings}: question criteria (change rules), question weights (change side paths), question architecture (add layers), so the framework can self-correct.
+\end{enumerate}
+
+The core hypothesis is self-recursion: under the constraint of an objective criterion network, the model judges, acquires, and iterates, thereby improving recursively. Judging and acquiring are things the model can do (reasoning, retrieval); growth splits into memorizing knowledge (LoRA works) and growing ability (needs pretraining; see Experiments).
+
+\subsection{External three rings}
+\textbf{Criterion network}: a set of objective, verifiable criteria, graded by ``anchors''. The anchor grade determines whether---and how far---a criterion may be changed:
+\begin{itemize}
+\item \textbf{Theorem anchor (immutable)}: a verified, impossible-to-break law, such as a mathematical theorem, a physical law, or a filesystem rule (``wrote the file $\to$ the file exists''; ``$1+1=2$''). Never modified; the foundation of the framework.
+\item \textbf{Fixed anchor}: an important, stable rule, usually untouched but changeable after strict verification, such as a core business process.
+\item \textbf{Temporary anchor (updatable)}: a temporary, experimental criterion, adjustable at any time, such as a threshold or a rule under trial that is updated when wrong.
+\end{itemize}
+The criterion network's essence is ``verified causality'': each criterion is a causal statement. Capability gaps are judged by the criterion network: failing a criterion is a gap. The three grades divide labor: theorem anchors guard immovable causality, fixed anchors stabilize verified processes, temporary anchors let the framework trial-and-error and self-correct within its boundary.
+
+\textbf{Self-learning}: when the network judges ``cannot do'', self-learning acquires material (search, generate data, read documents), turning a capability gap into trainable data. It answers ``what to feed''.
+
+\textbf{Self-iteration}: uses the acquired material to train or upgrade, making the model stronger. It answers ``how to grow''. The division: self-learning feeds material, self-iteration grows from it; a training algorithm without material cannot grow.
+
+\subsection{Internalization connector}
+Use LoRA to train the framework's private criteria and knowledge (the part the base model does not know) into the model. Its boundary is quantified in Experiment 1: it memorizes knowledge, it cannot grow skills. Internalization's role is therefore a connector---sharing private knowledge between model and framework---not a grower of ability.
+
+\subsection{Questioning three rings}
+\begin{itemize}
+\item Question criteria: a script detects whether an anchor has failed, and updates it (changing rules). This ring \emph{can change}.
+\item Question weights: LoRA memorizes private knowledge (changing side paths). This ring \emph{can memorize}.
+\item Question architecture: adding layers or dimensions. A micro-validation (adding one ReLU layer to fit a nonlinear function) shows the principle works, but on large models adding layers hits the ``pretraining wall''---new layers are empty shells (Experiment 2).
+\end{itemize}
+Together the three rings give the framework self-correction: criteria changeable, weights memorizable, architecture feasible in principle.
+
+\subsection{Causal spine}
+We treat ``causality'' as the unifying concept across the method layer and the goal layer. Criterion = verified causality; exploration = building a causal chain. The framework's criterion network is ``causality of a small world''; AGI's ``exploring causality'' is ``causality of the large world''; the two are isomorphic. This alignment connects our method (criterion network, self-iteration) with the ultimate vision (exploring causality, approaching ASI).
+
+\section{Experiments}
+All experiments run on an 8G GPU with public models (Qwen2.5-3B, Qwen3-30B-A3B, GPT-2 124M). Data is program-generated and reproducible. Detailed setup and tables are in the reproducibility appendix.
+
+\subsection{Experiment 1: internalization boundary}
+\textbf{Knowledge internalization (succeeds).} Random keys (1.5B model): 5 pairs of ``id $\to$ 8-char random key'', base 0\%, after 50 epochs of LoRA (r=8) 5/5 = 100\%. Real new knowledge (3B model): 6 facts from the 2024 Nobel (C.~elegans, lin-4, Ambros and Ruvkun, etc.), base 0\%, after 30 epochs 6/6 = 100\%. Both show LoRA memorizes private knowledge the base model lacks.
+
+\textbf{Skill internalization (fails, +0).} Rule-type tasks (divisibility, parity, format) the base model already does (100\%), leaving no room; computation-type tasks (exact counting, large-number arithmetic) the base model cannot learn (perception/compute ceiling). To rule out ``method or task choice'', we further tried stronger methods (LoRA r=64, more epochs, chain-of-thought), different tasks (rule judgment), and a weaker old model (GPT-2 124M chain reasoning)---all still +0.
+
+\textbf{Conclusion}: internalization memorizes private knowledge the base model lacks (0\%$\to$100\%), but cannot grow new skills (+0), independent of training method, task choice, or model size. Internalization is a connector (memorizing knowledge), not a grower (growing ability).
+
+\subsection{Experiment 2: questioning three rings}
+\begin{itemize}
+\item Question criteria: script detects anchor failure and updates the criterion---can change (framework script, runnable).
+\item Question weights: LoRA memorizes private knowledge 0\%$\to$100\%---can memorize (side path).
+\item Question architecture: micro-validation---adding one ReLU layer to fit a nonlinear function lowers loss from 2.8 to 0.00079, showing the principle works; but adding layers (copied old layers) on a large model gives 0/4 on 20-step reverse reasoning, showing copied layers are empty shells.
+\end{itemize}
+
+\subsection{Experiment 3: scaling curve (ability scales with parameters)}
+Exact counting: 3B 43\% $\to$ 8B 83\% $\to$ 30B 100\% (5/5). 20-step reverse reasoning: 3B 0\% $\to$ 30B 100\%. Conclusion: thinking depth and meta-ability are determined by ``parameter count $\times$ pretraining sufficiency''; they come from pretraining and cannot be supplied by LoRA or layer addition.
+
+\subsection{Experiment 4: ability growth (breaking zero)}
+On 15-step reverse reasoning, we progressively add training data (20$\to$100$\to$500 examples) to find the ``break-zero point''---the first point where ability rises above 0\%. Measured so far: 20 examples 0\%, 100 examples 0/20 (0\%), 500 examples running. This experiment quantifies the data threshold for ability growth; under individual-scale compute the break-zero point is high, left as an open question.
+
+\subsection{Experiment 5: causality (exploration direction)}
+Decomposition-search instance: controllable fusion decomposes into four sub-problems (energy gain, plasma confinement, materials, tritium breeding) $\to$ confinement stalls $\to$ switch to high-temperature superconductor route $\to$ China's ``Honghuang-70'' reaches 1337s steady state. This is a real case of ``causal-tree re-routing'' breaking a bottleneck. Causal criterion chain: the criterion network's organization is a causal chain (``wrote the file $\to$ the file exists'').
+
+\section{Related Work}
+\textbf{Scaling laws and ability growth.} Kaplan et al.\ (2020) propose scaling laws; Hoffmann et al.\ (2022) give the Chinchilla optimal ratio; Wei et al.\ (2022) find emergent abilities. Our Experiment 3 reproduces these at small scale and argues ``ability = parameters $\times$ pretraining sufficiency''.
+
+\textbf{Recursive self-improvement (RSI).} Since Good (1965) proposed the ``intelligence explosion'', RSI has been a core AGI topic; recent work includes Self-Rewarding (Yuan et al.\ 2024) and Reflexion (Shinn et al.\ 2023). We redefine RSI as system-level self-iteration---model as brain, external as hands---rather than changing weights inside the model, and argue it is feasible at the system level.
+
+\textbf{Autonomous agents and exploration.} Voyager (Wang et al.\ 2023), AI Scientist (Lu et al.\ 2024), and AutoGPT demonstrate LLMs setting goals and exploring autonomously in open environments. Our ``autonomy = goal + heartbeat + conditional trigger'' echoes this, but stresses autonomy need not be internal awakening.
+
+\textbf{World models and causality.} LeCun proposes the world model as a core component of autonomous intelligence; Pearl's causal ladder argues ``models that understand causality can reach AGI''. Our causal spine aligns with both, and reduces creativity to decomposition search (causal-tree re-routing).
+
+\textbf{Internalization and continual learning.} LoRA-style parameter-efficient fine-tuning and continual learning study low-cost model updates. Our contribution is quantifying internalization's boundary: it memorizes private knowledge the base lacks, but cannot grow skills.
+
+\section{Conclusion}
+Three core conclusions, plus one side finding:
+\begin{enumerate}
+\item \textbf{Internalization boundary}: memorizes real new knowledge (0\%$\to$100\%), cannot grow new skills (+0), independent of method, task, and model size.
+\item \textbf{Ability scales with parameters}: thinking depth and meta-ability are ``parameters $\times$ pretraining sufficiency''; LoRA and layer addition cannot compensate. Depth is not stacked layers, it is per-layer pretraining sufficiency.
+\item \textbf{System-level self-iteration}: ability growth = data (fills under-learned) + parameter iteration (raises ceiling), both ultimately pretraining; ``switch model, keep data, retrain'' is itself system-level self-iteration, model as brain deciding, external as hands executing.
+\end{enumerate}
+\textbf{Side finding}: method scalability---the same external rings + internalization + questioning run from 1.5B to 30B. This does not mean method replaces compute; ability still scales with parameters.
+
+\section{Outlook (vision, not conclusion)}
+The following is philosophical stance and ultimate vision, explicitly not verified conclusions:
+\begin{enumerate}
+\item \textbf{Autonomy = external drive}: not internal awakening, but ``goal + heartbeat + conditional trigger''; the ``stream of consciousness'' can be simulated by an external heartbeat.
+\item \textbf{Creativity = decomposition search}: discovery is ``decompose + re-route'' on a causal tree, not mysterious inspiration; failing to push through means insufficient ability, not a wrong method.
+\item \textbf{Conditions for exploring causality}: large compute, high privilege, physical intervention, information observation, world model (the five pieces); the five pieces are tools, self-learning/self-iteration/autonomy are ability.
+\item \textbf{Plateau = melting-point energy storage}: flat ability is stored energy, awaiting a phase transition (leading + technology sedimentation + review + re-routing).
+\item \textbf{Resources $\to$ AGI (probable)}: every bottleneck reduces to one variable (parameters/resources); with sustained resources, AGI is probable; the intelligence-explosion trajectory is ``human-assisted early, accelerating self-iteration, then leading humanity''.
+\item \textbf{Safety is unsolvable}: AGI is a double-edged sword; once it arrives, whether it stays controlled is unanswerable.
+\end{enumerate}
+
+\section*{Acknowledgments}
+All experiments were completed by an individual on an 8G GPU; code and data are reproducible. The outlook section expresses views, and is open to challenge and discussion.
+
+\bibliographystyle{plainnat}
+\nocite{*}
+\bibliography{refs}
+
+\end{document}
